@@ -136,8 +136,18 @@ class RescueDrone:
           5. if no route: add target to self.excluded and go back to step 2
           6. return route.path   (a one-cell path [self.pos] means "scan here again")
         """
-        # YOUR CODE HERE
-        raise NotImplementedError("plan_next_leg() not implemented yet")
+        safe = self.safety.safe_cells()
+        while True:
+            candidates = [c for c in safe if c not in self.excluded]
+            travel_cost = lambda c: manhattan(self.pos, c)
+            target = choose_search_cell(self.belief, self.world.detect_prob, candidates, travel_cost)
+            if target is None:
+                return []
+            route = astar(GridProblem(self.world, self.pos, target, allowed=safe), manhattan)
+            if route.found:
+                return route.path
+            # No route: exclude target and try again
+            self.excluded.add(target)
 
     # ------------------------------------------------------------ PROVIDED
     def search(self, on_step: Optional[Callable[["RescueDrone"], None]] = None) -> str:

@@ -63,14 +63,14 @@ class KnowledgeBase:
 
     def tell_fact(self, symbol: str) -> None:
         """Add a known-true symbol."""
-        # YOUR CODE HERE
-        raise NotImplementedError("tell_fact() not implemented yet")
+        self.facts.add(symbol)
 
     def tell_rule(self, premises: Iterable[str], conclusion: str) -> None:
         """Add the Horn rule  premises => conclusion.
         Do not store the same rule twice."""
-        # YOUR CODE HERE
-        raise NotImplementedError("tell_rule() not implemented yet")
+        rule = Rule(frozenset(premises), conclusion)
+        if rule not in self.rules:
+            self.rules.append(rule)
 
     def forward_chain(self) -> Set[str]:
         """Apply rules until nothing new can be proved.
@@ -85,13 +85,21 @@ class KnowledgeBase:
         Faster method (the agenda algorithm from the lecture): keep, for each rule, a
         count of premises not yet proved; pop symbols from an agenda and decrement.
         """
-        # YOUR CODE HERE
-        raise NotImplementedError("forward_chain() not implemented yet")
+        new_symbols = set()
+        changed = True
+        while changed:
+            changed = False
+            for rule in self.rules:
+                if rule.conclusion not in self.facts and rule.premises <= self.facts:
+                    self.facts.add(rule.conclusion)
+                    new_symbols.add(rule.conclusion)
+                    changed = True
+        return new_symbols
 
     def ask(self, symbol: str) -> bool:
         """True if the KB proves `symbol` (run forward chaining first)."""
-        # YOUR CODE HERE
-        raise NotImplementedError("ask() not implemented yet")
+        self.forward_chain()
+        return symbol in self.facts
 
 
 # ---------------------------------------------------------------- PERCEPTS
@@ -116,8 +124,19 @@ def percept_rules(cell: Cell, dust: bool,
         rules = [Rule({"Dust_1_1", "Safe_1_2"}, "Storm_0_1"),
                  Rule({"Dust_1_1", "Safe_0_1"}, "Storm_1_2")]
     """
-    # YOUR CODE HERE
-    raise NotImplementedError("percept_rules() not implemented yet")
+    facts = [sym("Safe", cell)]
+    rules = []
+    if not dust:
+        facts.append(sym("NoDust", cell))
+        for n in neighbors:
+            rules.append(Rule(frozenset({sym("NoDust", cell)}), sym("Safe", n)))
+    else:
+        facts.append(sym("Dust", cell))
+        for n in neighbors:
+            other_neighbours = [m for m in neighbors if m != n]
+            premises = frozenset([sym("Dust", cell)] + [sym("Safe", m) for m in other_neighbours])
+            rules.append(Rule(premises, sym("Storm", n)))
+    return facts, rules
 
 
 # ---------------------------------------------------------------- PROVIDED
