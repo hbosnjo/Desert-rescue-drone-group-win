@@ -40,21 +40,24 @@ Belief = Dict[Cell, float]
 def normalize(weights: Dict[Cell, float]) -> Belief:
     """Divide every weight by the total so the values sum to 1.
     Raise ValueError if the total is 0."""
-    # YOUR CODE HERE
-    raise NotImplementedError("normalize() not implemented yet")
+    total = sum(weights.values())
+    if total == 0:
+        raise ValueError("Total weight cannot be zero")
+    return {cell: weight / total for cell, weight in weights.items()}
 
 
 def update_after_miss(belief: Belief, cell: Cell, p_detect: float) -> Belief:
     """New belief after scanning `cell` and seeing nothing (formula above).
     Return a NEW dict; the input dict must not change."""
-    # YOUR CODE HERE
-    raise NotImplementedError("update_after_miss() not implemented yet")
+    updated = belief.copy()
+    if cell in updated:
+        updated[cell] *= 1 - p_detect
+    return normalize(updated)
 
 
 def detection_chance(belief: Belief, cell: Cell, p_detect: float) -> float:
     """P(the next scan of `cell` finds the hiker) = belief[cell] * d(cell)."""
-    # YOUR CODE HERE
-    raise NotImplementedError("detection_chance() not implemented yet")
+    return belief.get(cell, 0.0) * p_detect
 
 
 def choose_search_cell(belief: Belief,
@@ -68,8 +71,14 @@ def choose_search_cell(belief: Belief,
     i.e. "chance of finding the hiker per unit of fuel". Break ties by the smaller
     cell tuple, so results are reproducible. Return None if there are no candidates.
     """
-    # YOUR CODE HERE
-    raise NotImplementedError("choose_search_cell() not implemented yet")
+    best_cell = None
+    best_score = -1.0
+    for cell in candidates:
+        score = detection_chance(belief, cell, p_detect_of(cell)) / (1 + travel_cost(cell))
+        if best_cell is None or score > best_score or (score == best_score and cell < best_cell):
+            best_cell = cell
+            best_score = score
+    return best_cell
 
 
 # ---------------------------------------------------------------- PROVIDED
