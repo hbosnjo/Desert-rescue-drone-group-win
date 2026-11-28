@@ -45,9 +45,10 @@ Demo:  python main.py --id YOUR_ID --phase planning
 from __future__ import annotations
 
 import heapq
+import math
 from collections import deque
 from dataclasses import dataclass, field
-from typing import Callable, Dict, FrozenSet, List, Optional, Tuple
+from typing import Callable, Dict, FrozenSet, List, Optional, Set, Tuple
 
 State = FrozenSet[str]
 
@@ -66,13 +67,11 @@ class Action:
 
     def is_applicable(self, state: State) -> bool:
         """True if every precondition fact is in `state`."""
-        # YOUR CODE HERE
-        raise NotImplementedError("Action.is_applicable() not implemented yet")
+        return self.pre <= state
 
     def apply(self, state: State) -> State:
         """Result of doing the action: (state - delete) | add. Return a frozenset."""
-        # YOUR CODE HERE
-        raise NotImplementedError("Action.apply() not implemented yet")
+        return (state - self.delete) | self.add
 
     def __str__(self) -> str:
         return self.name
@@ -137,8 +136,19 @@ def ground_pickup_and_drop(items: Dict[str, str]) -> List[Action]:
     Use the exact names "PickUp(Kit,Base)" and "Drop(Kit)" and the facts listed at the
     top of this file.
     """
-    # YOUR CODE HERE
-    raise NotImplementedError("ground_pickup_and_drop() not implemented yet")
+    actions: List[Action] = []
+    for item, site in items.items():
+        actions.append(make_action(
+            f"PickUp({item},{site})",
+            pre=[f"At({site})", f"ItemAt({item},{site})", "HandEmpty"],
+            add=[f"Holding({item})"],
+            delete=[f"ItemAt({item},{site})", "HandEmpty"]))
+        actions.append(make_action(
+            f"Drop({item})",
+            pre=["At(Hiker)", f"Holding({item})"],
+            add=[f"Delivered({item})", "HandEmpty"],
+            delete=[f"Holding({item})"]))
+    return actions
 
 
 def build_rescue_problem(fuel_cost: Dict[Tuple[str, str], int],
@@ -162,22 +172,72 @@ def forward_bfs(problem: PlanningProblem) -> PlanResult:
     Keep parent[state] = (previous_state, action) to rebuild the plan.
     Count one expansion per state popped. Return PlanResult(None, expanded) if no plan.
     """
-    # YOUR CODE HERE
-    raise NotImplementedError("forward_bfs() not implemented yet")
+    frontier = deque([problem.initial])
+    parent: Dict[State, Optional[Tuple[State, Action]]] = {problem.initial: None}
+    expanded = 0
+    while frontier:
+        state = frontier.popleft()
+        expanded += 1
+        if problem.is_goal(state):
+            plan: List[Action] = []
+            current = state
+            while parent[current] is not None:
+                previous, action = parent[current]
+                plan.append(action)
+                current = previous
+            plan.reverse()
+            return PlanResult(plan, expanded)
+        for action in problem.actions:
+            if action.is_applicable(state):
+                nxt = action.apply(state)
+                if nxt not in parent:
+                    parent[nxt] = (state, action)
+                    frontier.append(nxt)
+    return PlanResult(None, expanded)
 
 
 def goal_count(state: State, goal: FrozenSet[str]) -> int:
     """Heuristic: how many goal facts are not yet true in `state`."""
-    # YOUR CODE HERE
-    raise NotImplementedError("goal_count() not implemented yet")
+    return len(goal - state)
 
 
 def forward_astar(problem: PlanningProblem,
                   h: Callable[[State, FrozenSet[str]], int] = goal_count) -> PlanResult:
     """A* over states. Every action costs 1, so g = number of actions so far.
     f = g + h(state, problem.goal). Test for the goal when you pop."""
-    # YOUR CODE HERE
-    raise NotImplementedError("forward_astar() not implemented yet")
+    tie = 0
+    h_start = h(problem.initial, problem.goal)
+    frontier = [(h_start, h_start, tie, problem.initial)]
+    g: Dict[State, int] = {problem.initial: 0}
+    parent: Dict[State, Optional[Tuple[State, Action]]] = {problem.initial: None}
+    expanded_cells: Set[State] = set()
+    expanded = 0
+    while frontier:
+        _, _, _, state = heapq.heappop(frontier)
+        if state in expanded_cells:
+            continue
+        expanded_cells.add(state)
+        expanded += 1
+        if problem.is_goal(state):
+            plan: List[Action] = []
+            current = state
+            while parent[current] is not None:
+                previous, action = parent[current]
+                plan.append(action)
+                current = previous
+            plan.reverse()
+            return PlanResult(plan, expanded)
+        for action in problem.actions:
+            if action.is_applicable(state):
+                nxt = action.apply(state)
+                new_g = g[state] + 1
+                if new_g < g.get(nxt, math.inf):
+                    g[nxt] = new_g
+                    parent[nxt] = (state, action)
+                    new_h = h(nxt, problem.goal)
+                    tie += 1
+                    heapq.heappush(frontier, (new_g + new_h, new_h, tie, nxt))
+    return PlanResult(None, expanded)
 
 
 # ---------------------------------------------------------------- PROVIDED

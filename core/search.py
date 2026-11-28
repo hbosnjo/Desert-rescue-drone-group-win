@@ -100,8 +100,7 @@ def manhattan(a: Cell, b: Cell) -> float:
     Example: manhattan((0, 0), (2, 3)) == 5
     Why admissible here: every move enters a cell that costs at least 1.
     """
-    # YOUR CODE HERE
-    raise NotImplementedError("manhattan() not implemented yet")
+    return abs(a[0] - b[0]) + abs(a[1] - b[1])
 
 
 def euclidean(a: Cell, b: Cell) -> float:
@@ -109,8 +108,7 @@ def euclidean(a: Cell, b: Cell) -> float:
 
     Example: euclidean((0, 0), (3, 4)) == 5.0
     """
-    # YOUR CODE HERE
-    raise NotImplementedError("euclidean() not implemented yet")
+    return math.hypot(a[0] - b[0], a[1] - b[1])
 
 
 # ---------------------------------------------------------------- ALGORITHMS
@@ -124,8 +122,20 @@ def bfs(problem: GridProblem) -> SearchResult:
       - add each neighbour not yet in `parent` to the right of the frontier
       - result cost: use path_cost(problem, path)
     """
-    # YOUR CODE HERE
-    raise NotImplementedError("bfs() not implemented yet")
+    frontier = deque([problem.start])
+    parent: Dict[Cell, Optional[Cell]] = {problem.start: None}
+    expanded = 0
+    while frontier:
+        cell = frontier.popleft()
+        expanded += 1
+        if problem.is_goal(cell):
+            path = reconstruct_path(parent, cell)
+            return SearchResult(path, path_cost(problem, path), expanded)
+        for n in problem.neighbors(cell):
+            if n not in parent:
+                parent[n] = cell
+                frontier.append(n)
+    return SearchResult([], 0.0, expanded)
 
 
 def ucs(problem: GridProblem) -> SearchResult:
@@ -138,8 +148,29 @@ def ucs(problem: GridProblem) -> SearchResult:
       - test for the goal when you POP (not when you push) - this is what makes UCS optimal
       - for each neighbour n: new_g = g[cell] + problem.cost(n); keep it if it is better
     """
-    # YOUR CODE HERE
-    raise NotImplementedError("ucs() not implemented yet")
+    tie = 0
+    frontier = [(0.0, tie, problem.start)]
+    g: Dict[Cell, float] = {problem.start: 0.0}
+    parent: Dict[Cell, Optional[Cell]] = {problem.start: None}
+    expanded_cells: Set[Cell] = set()
+    expanded = 0
+    while frontier:
+        _, _, cell = heapq.heappop(frontier)
+        if cell in expanded_cells:
+            continue
+        expanded_cells.add(cell)
+        expanded += 1
+        if problem.is_goal(cell):
+            path = reconstruct_path(parent, cell)
+            return SearchResult(path, g[cell], expanded)
+        for n in problem.neighbors(cell):
+            new_g = g[cell] + problem.cost(n)
+            if new_g < g.get(n, math.inf):
+                g[n] = new_g
+                parent[n] = cell
+                tie += 1
+                heapq.heappush(frontier, (new_g, tie, n))
+    return SearchResult([], 0.0, expanded)
 
 
 def astar(problem: GridProblem,
@@ -149,7 +180,30 @@ def astar(problem: GridProblem,
     With an admissible heuristic (never overestimates), A* returns the same cost
     as UCS but usually expands fewer cells. Show this in your report.
     """
-    # YOUR CODE HERE
-    raise NotImplementedError("astar() not implemented yet")
+    tie = 0
+    h_start = heuristic(problem.start, problem.goal)
+    frontier = [(h_start, h_start, tie, problem.start)]
+    g: Dict[Cell, float] = {problem.start: 0.0}
+    parent: Dict[Cell, Optional[Cell]] = {problem.start: None}
+    expanded_cells: Set[Cell] = set()
+    expanded = 0
+    while frontier:
+        _, _, _, cell = heapq.heappop(frontier)
+        if cell in expanded_cells:
+            continue
+        expanded_cells.add(cell)
+        expanded += 1
+        if problem.is_goal(cell):
+            path = reconstruct_path(parent, cell)
+            return SearchResult(path, g[cell], expanded)
+        for n in problem.neighbors(cell):
+            new_g = g[cell] + problem.cost(n)
+            if new_g < g.get(n, math.inf):
+                g[n] = new_g
+                parent[n] = cell
+                new_h = heuristic(n, problem.goal)
+                tie += 1
+                heapq.heappush(frontier, (new_g + new_h, new_h, tie, n))
+    return SearchResult([], 0.0, expanded)
 
 
